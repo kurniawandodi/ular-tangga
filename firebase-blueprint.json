@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile with customized 3D avatar configuration and lifetime match statistics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatar": {
+          "type": "object",
+          "description": "3D standing human avatar customization settings."
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "snakesSwallowed": {
+          "type": "integer"
+        },
+        "laddersClimbed": {
+          "type": "integer"
+        },
+        "elo": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "avatar", "wins", "gamesPlayed", "snakesSwallowed", "laddersClimbed", "elo", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public global ranking entry containing no private contact details.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "elo": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "snakesSwallowed": {
+          "type": "integer"
+        },
+        "laddersClimbed": {
+          "type": "integer"
+        },
+        "shirtColor": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accessory": {
+          "type": "string",
+          "enum": ["none", "cap", "crown", "headband", "sunhat", "glasses", "backpack"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "elo", "wins", "gamesPlayed", "snakesSwallowed", "laddersClimbed", "shirtColor", "accessory", "isPublic", "updatedAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Online multiplayer Ular Tangga 3D game room with up to 4 players.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "hostId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "maxPlayers": {
+          "type": "integer"
+        },
+        "playerIds": {
+          "type": "array",
+          "description": "Bounded list of up to 4 player UIDs in the room."
+        },
+        "turnOrder": {
+          "type": "array",
+          "description": "Bounded turn order of up to 4 player UIDs."
+        },
+        "turnIndex": {
+          "type": "integer"
+        },
+        "moveSeq": {
+          "type": "integer"
+        },
+        "lastRoll": {
+          "type": "integer"
+        },
+        "lastMove": {
+          "type": "object",
+          "description": "Latest move event for synchronized 3D playback."
+        },
+        "players": {
+          "type": "object",
+          "description": "Map of player UIDs to their current board state and 3D avatar."
+        },
+        "winnerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "hostId", "status", "isPublic", "maxPlayers", "playerIds", "turnOrder", "turnIndex", "moveSeq", "lastRoll", "players", "winnerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Authenticated user's private profile, avatar customization, and match stats."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Public global ranking table sorted by Elo rating (no PII)."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "GameRoom" },
+      "description": "Real-time synchronized multiplayer room documents."
+    }
+  }
+}

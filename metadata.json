@@ -1,0 +1,6 @@
+{
+  "name": "Ular Tangga 3D",
+  "description": "Game Ular Tangga 3D interaktif dengan karakter manusia 3D yang bisa dikustomisasi, ular 3D realistis lengkap dengan animasi menelan dan keluar dari ekor, efek suara imersif, mode multiplayer online, dan peringkat global.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
