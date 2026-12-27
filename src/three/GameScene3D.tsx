@@ -55,7 +55,52 @@ const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; targ
 };
 
 const _vecA = new THREE.Vector3();
-const _vecB = new THREE.Vector3();
+
+/**
+ * Computes camera position, target, FOV, max zoom distance, and fog multiplier
+ * so the full 10x10 board (plus wooden frame & corner lanterns) never clips
+ * horizontally on narrow portrait phones or square tablets.
+ */
+function getAdaptiveCameraConfig(preset: CameraPreset, aspect: number) {
+  const safeAspect = Math.max(0.32, aspect);
+  const base = CAMERA_PRESETS[preset];
+  const target = new THREE.Vector3(...base.target);
+  const basePos = new THREE.Vector3(...base.pos);
+  const dir = basePos.clone().sub(target);
+  const baseDist = dir.length();
+  dir.normalize();
+
+  // Gently widen vertical FOV on narrow portrait viewports to avoid overly distant look
+  const fov = safeAspect < 1 ? THREE.MathUtils.clamp(42 + (1 - safeAspect) * 14, 42, 52) : 42;
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  const tanHalfH = tanHalfV * safeAspect;
+
+  // Board is 16x16 units; wooden frame & corner lanterns extend to ~9.4 half-width
+  const boardHalfWidth = preset === 'dramatic' || preset === 'low' ? 10.6 : 10.1;
+
+  // On portrait phones, gently elevate classic/dramatic presets so front row foreshortening shrinks
+  if (safeAspect < 0.85 && preset !== 'top') {
+    dir.y = THREE.MathUtils.lerp(dir.y, Math.max(dir.y, 0.82), THREE.MathUtils.clamp((0.85 - safeAspect) / 0.4, 0, 1));
+    dir.normalize();
+  }
+
+  // Distance needed horizontally so the closest front edge fits cleanly inside the viewport
+  const frontDepthMargin = preset === 'top' ? 1.5 : 4.2 * (1 - dir.y * 0.45);
+  const requiredHorizDist = boardHalfWidth / tanHalfH + frontDepthMargin;
+
+  // Distance needed vertically so the board clears top/bottom UI bars nicely
+  const verticalSpan = preset === 'top' ? 10.2 : 7.8;
+  const requiredVertDist = verticalSpan / tanHalfV + 2.0;
+
+  const finalDist = Math.max(baseDist, requiredHorizDist, requiredVertDist);
+  const pos = target.clone().addScaledVector(dir, finalDist);
+
+  // Allow users to zoom out further on narrow screens and keep fog crisp at longer camera distances
+  const maxDist = Math.max(42, finalDist * 1.38);
+  const fogScale = Math.min(1, Math.max(0.42, 26 / finalDist));
+
+  return { pos, target, fov, maxDist, fogScale };
+}
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -83,11 +128,13 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
     const activeUidRef = useRef<string | null>(activePlayerUid);
     const onBannerRef = useRef(onStatusBanner);
     const themeIdRef = useRef<BoardThemeId>(boardThemeId);
+    const cameraPresetRef = useRef<CameraPreset>(cameraPreset);
 
     playersRef.current = players;
     activeUidRef.current = activePlayerUid;
     onBannerRef.current = onStatusBanner;
     themeIdRef.current = boardThemeId;
+    cameraPresetRef.current = cameraPreset;
 
     // Imperative scene internals stored in ref so React state updates never rebuild WebGL
     const sceneApiRef = useRef<{
@@ -96,6 +143,7 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
       playMove: (move: LastMoveEvent) => Promise<void>;
       rollDice: (value: number) => Promise<void>;
       setCamGoal: (pos: THREE.Vector3, target: THREE.Vector3, instant?: boolean) => void;
+      applyPreset: (preset: CameraPreset, instant?: boolean) => void;
       focusPlayer: (uid: string) => void;
     } | null>(null);
 
@@ -111,9 +159,14 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
 
       const width = Math.max(container.clientWidth, 320);
       const height = Math.max(container.clientHeight, 320);
+      const initAspect = width / height;
+      const initCamCfg = getAdaptiveCameraConfig(cameraPresetRef.current, initAspect);
 
-      const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 140);
-      camera.position.set(...CAMERA_PRESETS.classic.pos);
+      const camera = new THREE.PerspectiveCamera(initCamCfg.fov, initAspect, 0.1, 180);
+      camera.position.copy(initCamCfg.pos);
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.density = initialTheme.fogDensity * initCamCfg.fogScale;
+      }
 
       const renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
@@ -169,8 +222,8 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
       controls.dampingFactor = 0.07;
       controls.maxPolarAngle = Math.PI * 0.46;
       controls.minDistance = 5.5;
-      controls.maxDistance = 36;
-      controls.target.set(...CAMERA_PRESETS.classic.target);
+      controls.maxDistance = initCamCfg.maxDist;
+      controls.target.copy(initCamCfg.target);
       controls.update();
 
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -228,7 +281,8 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
         const theme = getBoardTheme(nextThemeId);
         // Update atmosphere & lighting
         scene.background = new THREE.Color(theme.skyColor);
-        scene.fog = new THREE.FogExp2(theme.fogColor, theme.fogDensity);
+        const camCfg = getAdaptiveCameraConfig(cameraPresetRef.current, camera.aspect);
+        scene.fog = new THREE.FogExp2(theme.fogColor, theme.fogDensity * camCfg.fogScale);
         hemiLight.color.setHex(theme.hemiSky);
         hemiLight.groundColor.setHex(theme.hemiGround);
         keyLight.color.setHex(theme.keyColor);
@@ -579,10 +633,8 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
 
         await waitMs(400);
         sState.excited = 0;
-        setCamGoal(
-          new THREE.Vector3(...CAMERA_PRESETS.classic.pos),
-          new THREE.Vector3(...CAMERA_PRESETS.classic.target)
-        );
+        const returnCfg = getAdaptiveCameraConfig(cameraPresetRef.current, camera.aspect);
+        setCamGoal(returnCfg.pos, returnCfg.target);
       };
 
       const animateLadderClimb = async (
@@ -682,12 +734,25 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
         onBannerRef.current?.(null);
       };
 
+      const applyPreset = (preset: CameraPreset, instant = false) => {
+        const cfg = getAdaptiveCameraConfig(preset, camera.aspect);
+        camera.fov = cfg.fov;
+        camera.updateProjectionMatrix();
+        controls.maxDistance = cfg.maxDist;
+        const activeThemeNow = getBoardTheme(themeIdRef.current);
+        if (scene.fog instanceof THREE.FogExp2) {
+          scene.fog.density = activeThemeNow.fogDensity * cfg.fogScale;
+        }
+        setCamGoal(cfg.pos, cfg.target, instant);
+      };
+
       sceneApiRef.current = {
         syncPlayers,
         applyTheme,
         playMove,
         rollDice,
         setCamGoal,
+        applyPreset,
         focusPlayer,
       };
 
@@ -844,9 +909,22 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
         if (!container || disposed) return;
         const w = Math.max(container.clientWidth, 320);
         const h = Math.max(container.clientHeight, 320);
-        camera.aspect = w / h;
+        const nextAspect = w / h;
+        const camCfg = getAdaptiveCameraConfig(cameraPresetRef.current, nextAspect);
+        const prevAspect = camera.aspect;
+        camera.aspect = nextAspect;
+        camera.fov = camCfg.fov;
         camera.updateProjectionMatrix();
+        controls.maxDistance = camCfg.maxDist;
+        const activeThemeNow = getBoardTheme(themeIdRef.current);
+        if (scene.fog instanceof THREE.FogExp2) {
+          scene.fog.density = activeThemeNow.fogDensity * camCfg.fogScale;
+        }
         renderer.setSize(w, h);
+        // Re-frame camera cleanly when aspect ratio shifts noticeably (e.g. phone rotation or mobile resize)
+        if (Math.abs(nextAspect - prevAspect) > 0.08) {
+          setCamGoal(camCfg.pos, camCfg.target, true);
+        }
       };
       const ro = new ResizeObserver(handleResize);
       ro.observe(container);
@@ -887,10 +965,7 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
     }, [players]);
 
     useEffect(() => {
-      const preset = CAMERA_PRESETS[cameraPreset];
-      if (!preset) return;
-      _vecB.set(...preset.pos);
-      sceneApiRef.current?.setCamGoal(_vecB, new THREE.Vector3(...preset.target));
+      sceneApiRef.current?.applyPreset(cameraPreset, false);
     }, [cameraPreset]);
 
     useImperativeHandle(ref, () => ({
@@ -901,11 +976,7 @@ export const GameScene3D = forwardRef<GameSceneHandle, GameSceneProps>(
         await sceneApiRef.current?.rollDice(value);
       },
       setCameraPreset: (preset) => {
-        const p = CAMERA_PRESETS[preset];
-        sceneApiRef.current?.setCamGoal(
-          new THREE.Vector3(...p.pos),
-          new THREE.Vector3(...p.target)
-        );
+        sceneApiRef.current?.applyPreset(preset, false);
       },
       focusPlayer: (uid) => {
         sceneApiRef.current?.focusPlayer(uid);

@@ -571,27 +571,28 @@ export default function App() {
 
       {/* Minimal Top Bar (shown during gameplay) */}
       {!showMainMenu && (
-      <header className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-6 px-5 py-3 bg-[#121c15]/88 border-b border-[#2f4234]">
+      <header className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 sm:gap-6 px-3 sm:px-5 py-2.5 sm:py-3 bg-[#121c15]/88 border-b border-[#2f4234]">
         <button
           onClick={() => {
             soundEngine.playClick();
             setActiveModal('none');
             setShowMainMenu(true);
           }}
-          className="font-display text-lg font-semibold tracking-tight text-amber-100 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="font-display text-sm sm:text-lg font-semibold tracking-tight text-amber-100 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           title="Kembali ke Menu Utama"
         >
-          Ular Tangga 3D
+          <span className="sm:hidden">Ular Tangga</span>
+          <span className="hidden sm:inline">Ular Tangga 3D</span>
         </button>
 
-        <nav className="flex items-center gap-4 md:gap-5 text-sm font-medium text-[#cdd7c9]">
+        <nav className="flex items-center gap-1 sm:gap-4 md:gap-5 text-sm font-medium text-[#cdd7c9]">
           <button
             onClick={() => {
               soundEngine.playClick();
               setActiveModal('none');
               setShowMainMenu(true);
             }}
-            className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden md:inline-flex hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Menu
           </button>
@@ -600,52 +601,60 @@ export default function App() {
               soundEngine.playClick();
               setActiveModal('offline');
             }}
-            className={`inline-flex items-center gap-1.5 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 p-2 sm:p-0 rounded-lg sm:rounded-none hover:text-amber-300 hover:bg-white/10 sm:hover:bg-transparent transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeModal === 'offline' ? 'text-amber-300' : ''
             }`}
+            aria-label="Offline & Papan"
+            title="Offline & Papan"
           >
-            <Layers className="w-3.5 h-3.5" />
-            Offline &amp; Papan
+            <Layers className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <span className="hidden md:inline">Offline &amp; Papan</span>
           </button>
           <button
             onClick={() => {
               soundEngine.playClick();
               setActiveModal('online');
             }}
-            className={`inline-flex items-center gap-1.5 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 p-2 sm:p-0 rounded-lg sm:rounded-none hover:text-amber-300 hover:bg-white/10 sm:hover:bg-transparent transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeModal === 'online' ? 'text-amber-300' : ''
             }`}
+            aria-label="Online"
+            title="Online"
           >
-            <Users className="w-3.5 h-3.5" />
-            Online
+            <Users className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <span className="hidden md:inline">Online</span>
           </button>
           <button
             onClick={() => {
               soundEngine.playClick();
               setActiveModal('customizer');
             }}
-            className={`inline-flex items-center gap-1.5 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 p-2 sm:p-0 rounded-lg sm:rounded-none hover:text-amber-300 hover:bg-white/10 sm:hover:bg-transparent transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeModal === 'customizer' ? 'text-amber-300' : ''
             }`}
+            aria-label="Karakter"
+            title="Karakter"
           >
-            <UserIcon className="w-3.5 h-3.5" />
-            Karakter
+            <UserIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <span className="hidden md:inline">Karakter</span>
           </button>
           <button
             onClick={() => {
               soundEngine.playClick();
               setActiveModal('leaderboard');
             }}
-            className={`inline-flex items-center gap-1.5 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 p-2 sm:p-0 rounded-lg sm:rounded-none hover:text-amber-300 hover:bg-white/10 sm:hover:bg-transparent transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeModal === 'leaderboard' ? 'text-amber-300' : ''
             }`}
+            aria-label="Peringkat"
+            title="Peringkat"
           >
-            <Trophy className="w-3.5 h-3.5" />
-            Peringkat
+            <Trophy className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <span className="hidden md:inline">Peringkat</span>
           </button>
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             onClick={toggleMute}
             className="p-2 text-[#cbd5c8] hover:text-amber-300 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
@@ -656,19 +665,19 @@ export default function App() {
           {user ? (
             <button
               onClick={handleSignOut}
-              className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#e6dfd1] bg-[#223227] hover:bg-[#2d4233] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#e6dfd1] bg-[#223227] hover:bg-[#2d4233] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Keluar akun Google"
             >
-              <span className="truncate max-w-[100px]">{profile?.displayName || myName}</span>
+              <span className="hidden sm:inline truncate max-w-[100px]">{profile?.displayName || myName}</span>
               <LogOut className="w-3.5 h-3.5 text-[#9eb098]" />
             </button>
           ) : (
             <button
               onClick={handleSignIn}
               disabled={authLoading}
-              className="px-3.5 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-500 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-500 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {authLoading ? 'Masuk...' : 'Masuk Google'}
+              {authLoading ? '...' : <><span className="sm:hidden">Masuk</span><span className="hidden sm:inline">Masuk Google</span></>}
             </button>
           )}
         </div>
